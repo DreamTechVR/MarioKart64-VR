@@ -8,7 +8,7 @@ Play Mario Kart 64 in VR. Built on [SpaghettiKart](https://github.com/HarbourMas
 
 All you need is Windows and your own Mario Kart 64 ROM:
 
-1. Download **`MarioKart64-VR-win64.zip`** from the [latest release](https://github.com/RaYRoD-TV/MarioKart64-VR/releases/latest) and unzip it anywhere.
+1. Download **`MarioKart64-VR-win64.zip`** from the [latest release](https://github.com/DreamTechVR/MarioKart64-VR/releases/latest) and unzip it anywhere.
 2. Start your VR runtime — Virtual Desktop, SteamVR, Quest Link, or Air Link. (Skip this to just play flat on your monitor.)
 3. Run **`Spaghettify.exe`**. The first time only, it asks for your Mario Kart 64 ROM. Pick it once and you're set.
 
@@ -20,7 +20,7 @@ The game finds your headset on its own and falls back to flat if there isn't one
 
 Drive with VR motion controllers, a gamepad, or the keyboard. Your head always controls the view.
 
-**VR motion controllers** (Quest Touch, Index, Reverb G2, WMR, Vive — a gamepad still works alongside them):
+**VR motion controllers** (Quest Touch, Quest Pro, Index, Reverb G2, Joy Cons, WMR, Vive, PSVR2 Sense — a gamepad still works alongside them):
 
 | Control | What it does |
 | --- | --- |

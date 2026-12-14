@@ -63,6 +63,7 @@ In VR it's **VR OPTIONS**:
 - **Hide HUD** — hide everything except the item box.
 - **HUD Lock** — *World* keeps the HUD parked in the room (the default), *Head* makes it follow your face.
 - **Flip Cam FP / Ease Back FP** — first-person camera tweaks.
+- **Engine Sound** — kart motor noise: the engine drone from your kart and the CPU karts, the coasting loop, and the revs on the starting grid. On by default; turning it off leaves music, tyre squeal, item and character sounds alone.
 - **Default Settings / Restart Race / Race Setup** — reset everything, restart, or jump to the custom race screen.
 
 Playing flat on your monitor? The same menu becomes **VIEW OPTIONS** with the flat-screen settings:
@@ -70,6 +71,8 @@ Playing flat on your monitor? The same menu becomes **VIEW OPTIONS** with the fl
 ![View Options menu (flat screen)](docs/img/view-options.png)
 
 (Prefer desktop sliders? Press **Esc** for the settings menu — the full set is under Enhancements → VR.)
+
+(**Engine Sound** is also on the desktop settings menu under Settings → Audio, as *Kart Engine Sounds*, next to the volume sliders.)
 
 ## Custom races
 

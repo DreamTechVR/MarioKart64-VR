@@ -1274,9 +1274,56 @@ void func_800C40F0(u8 arg0) {
     }
 }
 
+// --- Kart engine noise toggle (gEnhancements.Audio.KartEngineSound, ON by default) ------------------------
+// The kart "engine" isn't a one-shot SFX: it's a LOOPING note started once per kart and kept alive for the
+// whole race (func_800C94A4 for a human kart, func_800C9A88 for a CPU one), its pitch driven by speed in
+// func_800C6108. Muting it therefore takes two things: this gate in play_sound() to stop new engine notes
+// starting, and the live-toggle block in func_800C8CCC() to kill a note that's already running.
+#define CVAR_KART_ENGINE_SOUND "gEnhancements.Audio.KartEngineSound"
+
+// Last value func_800C8CCC() acted on, so a mid-race flip of the option is noticed exactly once.
+static bool sKartEngineSoundWasOn = true;
+
+bool kart_engine_sound_enabled(void) {
+    return CVarGetInteger(CVAR_KART_ENGINE_SOUND, 1) != 0;
+}
+
+// Every soundBits value that is engine/motor noise rather than a race SFX. Tyre squeal, drifting, item and
+// character sounds are deliberately NOT in here - this option silences the motors, not the whole kart.
+static bool sound_is_kart_engine(u32 soundBits) {
+    // Human kart engine loop: characterId (+ a variant offset) added onto 0x0104FF00, so the low byte
+    // varies and the top three are fixed. See func_800C94A4 / func_800C97C4.
+    if ((soundBits & 0xFFFFFF00) == SOUND_ARG_LOAD(0x01, 0x04, 0xFF, 0x00)) {
+        return true;
+    }
+    // CPU kart engine loop: characterId added onto 0x31028000 (func_800C9A88 / func_800C9D0C). Byte 3 is
+    // what separates it from SOUND_ITEM_STAR, which shares the 0x31/0x02 bank.
+    if ((soundBits & 0xFFFFFF00) == SOUND_ARG_LOAD(0x31, 0x02, 0x80, 0x00)) {
+        return true;
+    }
+    switch (soundBits) {
+        // Coasting / engine-braking loop, started in func_800C5E38 when you come off the throttle.
+        case SOUND_ARG_LOAD(0x01, 0x00, 0xF9, 0x26):
+        case SOUND_ARG_LOAD(0x01, 0x00, 0x80, 0x26):
+        // Starting-grid revs on the green light (race_logic.c), plus the DK Jungle swaps play_sound2 makes.
+        case SOUND_ACTION_REV_ENGINE:
+        case SOUND_ACTION_REV_ENGINE_2:
+        case SOUND_ARG_LOAD(0x49, 0x00, 0x80, 0x27):
+        case SOUND_ARG_LOAD(0x49, 0x00, 0x80, 0x28):
+            return true;
+        default:
+            return false;
+    }
+}
+
 void play_sound(u32 soundBits, Vec3f* position, u8 cameraId, f32* arg3, f32* arg4, s8* arg5) {
     u8 bank;
     struct Sound* temp_v0;
+
+    // Cheap test first: the CVar lookup is a string hash, and play_sound() runs for every SFX request.
+    if (sound_is_kart_engine(soundBits) && !kart_engine_sound_enabled()) {
+        return;
+    }
 
     bank = soundBits >> 0x1C;
     if (sSoundBankDisabled[bank] == false) {
@@ -2933,6 +2980,30 @@ void func_800C8C7C(u8 arg0) {
 
 void func_800C8CCC() {
     u8 var_s0;
+    bool engineOn;
+
+    // Kart engine noise toggled mid-race. play_sound() already refuses NEW engine notes, but the loop
+    // running since the lights went green has to be stopped by hand. Turning it back on just clears the
+    // "engine already started" latch func_80027DA8 sets, so the game restarts each kart's engine itself on
+    // its next update - which keeps the restart in-race only, instead of waking a drone up in the menus.
+    engineOn = kart_engine_sound_enabled();
+    if (engineOn != sKartEngineSoundWasOn) {
+        for (var_s0 = 0; var_s0 < NUM_PLAYERS; var_s0++) {
+            if (engineOn) {
+                gPlayers[var_s0].type &= ~PLAYER_UNKNOWN_0x10;
+            } else {
+                func_800C97C4(var_s0); // human kart engine loop (all five character variants)
+                func_800C9018(var_s0, SOUND_ARG_LOAD(0x01, 0x00, 0xF9, 0x26)); // coasting loop
+                func_800C9018(var_s0, SOUND_ARG_LOAD(0x01, 0x00, 0x80, 0x26));
+                // CPU kart engine loop, stopped by soundBits alone: its position pointer lives in the
+                // D_8018EFD8 pool, so func_800C9D0C()'s lookup can come back NULL and func_800C5384()
+                // dereferences it unchecked. var_s0 doubles as the characterId here - there are exactly
+                // NUM_PLAYERS of them, and the loop is per character, not per kart.
+                func_800C56F0(var_s0 + SOUND_ARG_LOAD(0x31, 0x02, 0x80, 0x00));
+            }
+        }
+        sKartEngineSoundWasOn = engineOn;
+    }
 
     for (var_s0 = 0; var_s0 < D_800EA1C0 + 1; var_s0++) {
         func_800C5D04(var_s0);

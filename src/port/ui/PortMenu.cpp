@@ -208,6 +208,14 @@ void PortMenu::AddSettings() {
                      .ShowButtons(false)
                      .Format("")
                      .IsPercentage());
+    AddWidget(path, "Kart Engine Sounds", WIDGET_CVAR_CHECKBOX)
+        .CVar("gEnhancements.Audio.KartEngineSound")
+        .Options(CheckboxOptions()
+                     .Tooltip("Kart motor noise: the looping engine drone of your kart and the CPU karts, the "
+                              "coasting/engine-braking loop, and the revs on the starting grid.\n\nTurning this "
+                              "off leaves music, tyre squeal, item and character sounds alone. Takes effect "
+                              "immediately, mid-race included.")
+                     .DefaultValue(true));
     AddWidget(path, "Audio API", WIDGET_AUDIO_BACKEND);
 
     // Graphics Settings

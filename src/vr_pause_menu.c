@@ -50,6 +50,7 @@ enum {
     ROW_HUDLOCK,    // HUD follows head (HEAD) or pins in the world so you can look around it (WORLD)
     ROW_FLIPCAM,    // First Person simulates spins / tumbles from the driver's seat
     ROW_EASEBACK,   // opt-in: pull back to the chase view during the drama instead
+    ROW_ENGINESND,  // kart motor noise - engine drone, coasting loop and grid revs (gEnhancements.Audio.KartEngineSound)
     ROW_DEFAULTS,
     ROW_RESTART,
     ROW_RACESETUP,  // back out to the game-mode customizations you raced from (custom / VS / battle)
@@ -64,8 +65,8 @@ enum {
 static const char* const kRowLabels[ROW_COUNT] = {
     "VIEW MODE",     "WORLD SCALE",   "CAM DISTANCE",     "EYE HEIGHT",       "STEREO DEPTH",
     "MENU OPACITY",  "HUD DISTANCE",  "HIDE HUD",         "HUD LOCK",         "FLIP CAM FP",
-    "EASE BACK FP",  "DEFAULT SETTINGS", "RESTART RACE",  "RACE SETUP",       "COURSE SELECT",
-    "DRIVER SELECT", "QUIT TO MENU",  "RESUME GAME"
+    "EASE BACK FP",  "ENGINE SOUND",  "DEFAULT SETTINGS", "RESTART RACE",  "RACE SETUP",
+    "COURSE SELECT", "DRIVER SELECT", "QUIT TO MENU",     "RESUME GAME"
 };
 static const char* const kViewModeNames[4] = { "THIRD PERSON", "FIRST PERSON", "THEATER", "DIORAMA" };
 static const char* const kFlatViewModeNames[3] = { "THIRD PERSON", "FIRST PERSON", "DIORAMA" };
@@ -232,6 +233,8 @@ static void row_change(s32 dir) {
         case ROW_HUDLOCK:  CVarSetInteger("gVRHudWorldLock", !CVarGetInteger("gVRHudWorldLock", 1)); break;
         case ROW_FLIPCAM:  CVarSetInteger("gVRFPDrama", !CVarGetInteger("gVRFPDrama", 1)); break;
         case ROW_EASEBACK: CVarSetInteger("gVRFlipCam", !CVarGetInteger("gVRFlipCam", 0)); break;
+        case ROW_ENGINESND: CVarSetInteger("gEnhancements.Audio.KartEngineSound",
+                                           !CVarGetInteger("gEnhancements.Audio.KartEngineSound", 1)); break;
         case ROW_DEFAULTS: if (dir == 0) reset_defaults(); break;
         case ROW_RESTART:  if (dir == 0) { sOpen = 0; sAction = 2; } break; // restart - real transition in func_800ADF48
         case ROW_QUIT:     if (dir == 0) { sOpen = 0; sAction = 3; } break; // quit    - real transition in func_800ADF48
@@ -307,6 +310,7 @@ static void value_string(s32 row, char* out) {
         case ROW_HUDLOCK:  sprintf(out, "%s", CVarGetInteger("gVRHudWorldLock", 1) ? "WORLD" : "HEAD"); break;
         case ROW_FLIPCAM:  sprintf(out, "%s", CVarGetInteger("gVRFPDrama", 1) ? "ON" : "OFF"); break;
         case ROW_EASEBACK: sprintf(out, "%s", CVarGetInteger("gVRFlipCam", 0) ? "ON" : "OFF"); break;
+        case ROW_ENGINESND: sprintf(out, "%s", CVarGetInteger("gEnhancements.Audio.KartEngineSound", 1) ? "ON" : "OFF"); break;
         default:           out[0] = '\0'; break; // actions have no value
     }
 }

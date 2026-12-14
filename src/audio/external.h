@@ -252,6 +252,7 @@ void func_800C5968(u8);
 void func_800C59C4(void);
 void sound_init(void);
 void audio_stop_all_for_restart(void); // disable all sequence players (kills engine/looping notes) + sound_init
+bool kart_engine_sound_enabled(void); // gEnhancements.Audio.KartEngineSound - kart motor noise, on by default
 void func_800C5BD0(void);
 void func_800C5C40(void);
 void func_800C5CB8(void);

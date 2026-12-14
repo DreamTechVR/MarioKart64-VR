@@ -1274,23 +1274,25 @@ void func_800C40F0(u8 arg0) {
     }
 }
 
-// --- Kart engine noise toggle (gEnhancements.Audio.KartEngineSound, ON by default) ------------------------
-// The kart "engine" isn't a one-shot SFX: it's a LOOPING note started once per kart and kept alive for the
-// whole race (func_800C94A4 for a human kart, func_800C9A88 for a CPU one), its pitch driven by speed in
-// func_800C6108. Muting it therefore takes two things: this gate in play_sound() to stop new engine notes
-// starting, and the live-toggle block in func_800C8CCC() to kill a note that's already running.
+// --- Kart noise toggle (gEnhancements.Audio.KartEngineSound, ON by default) -------------------------------
+// Covers the noise the KARTS make: engines and the drift squeal. These aren't one-shot SFX - they're LOOPING
+// notes kept alive while the condition holds (func_800C94A4 for a human engine, func_800C9A88 for a CPU one,
+// func_800C683C for the squeal), pitch driven by speed in func_800C6108. Muting them therefore takes two
+// things: this gate in play_sound() to stop new ones starting, and the live-toggle block in func_800C8CCC()
+// to kill the notes already running.
+// (CVar name kept as ...KartEngineSound so existing configs keep working after drifts were folded in.)
 #define CVAR_KART_ENGINE_SOUND "gEnhancements.Audio.KartEngineSound"
 
 // Last value func_800C8CCC() acted on, so a mid-race flip of the option is noticed exactly once.
-static bool sKartEngineSoundWasOn = true;
+static bool sKartSoundsWereOn = true;
 
-bool kart_engine_sound_enabled(void) {
+bool kart_sounds_enabled(void) {
     return CVarGetInteger(CVAR_KART_ENGINE_SOUND, 1) != 0;
 }
 
-// Every soundBits value that is engine/motor noise rather than a race SFX. Tyre squeal, drifting, item and
-// character sounds are deliberately NOT in here - this option silences the motors, not the whole kart.
-static bool sound_is_kart_engine(u32 soundBits) {
+// Every soundBits value the karts themselves generate. Impacts, items, Lakitu, character voices and the
+// per-surface rolling loops are deliberately NOT in here - this silences the karts, not the whole race.
+static bool sound_is_kart_noise(u32 soundBits) {
     // Human kart engine loop: characterId (+ a variant offset) added onto 0x0104FF00, so the low byte
     // varies and the top three are fixed. See func_800C94A4 / func_800C97C4.
     if ((soundBits & 0xFFFFFF00) == SOUND_ARG_LOAD(0x01, 0x04, 0xFF, 0x00)) {
@@ -1302,6 +1304,9 @@ static bool sound_is_kart_engine(u32 soundBits) {
         return true;
     }
     switch (soundBits) {
+        // Drift / skid squeal - func_800C683C surface state 3. The other states there are per-surface
+        // rolling loops (dirt, grass, wood, snow...), which are road noise and stay audible.
+        case SOUND_ACTION_TYRE_SQUEAL:
         // Coasting / engine-braking loop, started in func_800C5E38 when you come off the throttle.
         case SOUND_ARG_LOAD(0x01, 0x00, 0xF9, 0x26):
         case SOUND_ARG_LOAD(0x01, 0x00, 0x80, 0x26):
@@ -1321,7 +1326,7 @@ void play_sound(u32 soundBits, Vec3f* position, u8 cameraId, f32* arg3, f32* arg
     struct Sound* temp_v0;
 
     // Cheap test first: the CVar lookup is a string hash, and play_sound() runs for every SFX request.
-    if (sound_is_kart_engine(soundBits) && !kart_engine_sound_enabled()) {
+    if (sound_is_kart_noise(soundBits) && !kart_sounds_enabled()) {
         return;
     }
 
@@ -2980,16 +2985,16 @@ void func_800C8C7C(u8 arg0) {
 
 void func_800C8CCC() {
     u8 var_s0;
-    bool engineOn;
+    bool kartSoundsOn;
 
-    // Kart engine noise toggled mid-race. play_sound() already refuses NEW engine notes, but the loop
-    // running since the lights went green has to be stopped by hand. Turning it back on just clears the
-    // "engine already started" latch func_80027DA8 sets, so the game restarts each kart's engine itself on
-    // its next update - which keeps the restart in-race only, instead of waking a drone up in the menus.
-    engineOn = kart_engine_sound_enabled();
-    if (engineOn != sKartEngineSoundWasOn) {
+    // Kart noise toggled mid-race. play_sound() already refuses NEW kart notes, but the loops running
+    // since the lights went green have to be stopped by hand. Turning it back on just clears the "engine
+    // already started" latch func_80027DA8 sets, so the game restarts each kart's engine itself on its
+    // next update - which keeps the restart in-race only, instead of waking a drone up in the menus.
+    kartSoundsOn = kart_sounds_enabled();
+    if (kartSoundsOn != sKartSoundsWereOn) {
         for (var_s0 = 0; var_s0 < NUM_PLAYERS; var_s0++) {
-            if (engineOn) {
+            if (kartSoundsOn) {
                 gPlayers[var_s0].type &= ~PLAYER_UNKNOWN_0x10;
             } else {
                 func_800C97C4(var_s0); // human kart engine loop (all five character variants)
@@ -3002,7 +3007,19 @@ void func_800C8CCC() {
                 func_800C56F0(var_s0 + SOUND_ARG_LOAD(0x31, 0x02, 0x80, 0x00));
             }
         }
-        sKartEngineSoundWasOn = engineOn;
+        // The drift squeal is tracked per CAMERA by func_800C683C. D_800E9E74/D_800E9E84 are only FOUR
+        // entries wide (see their definitions above) even though external.h declares them NUM_PLAYERS,
+        // so this loop must never run past 3.
+        for (var_s0 = 0; var_s0 < 4; var_s0++) {
+            if (kartSoundsOn) {
+                // func_800C683C only (re)starts a surface sound when the state CHANGES, so park the
+                // previous state on a value no real state can equal and it re-triggers next frame.
+                D_800E9E84[var_s0] = -1;
+            } else {
+                func_800C9018(var_s0, SOUND_ACTION_TYRE_SQUEAL);
+            }
+        }
+        sKartSoundsWereOn = kartSoundsOn;
     }
 
     for (var_s0 = 0; var_s0 < D_800EA1C0 + 1; var_s0++) {

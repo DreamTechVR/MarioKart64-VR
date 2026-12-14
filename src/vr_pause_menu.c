@@ -50,7 +50,7 @@ enum {
     ROW_HUDLOCK,    // HUD follows head (HEAD) or pins in the world so you can look around it (WORLD)
     ROW_FLIPCAM,    // First Person simulates spins / tumbles from the driver's seat
     ROW_EASEBACK,   // opt-in: pull back to the chase view during the drama instead
-    ROW_ENGINESND,  // kart motor noise - engine drone, coasting loop and grid revs (gEnhancements.Audio.KartEngineSound)
+    ROW_ENGINESND,  // kart noise - engine drone, coasting loop, grid revs and drift squeal (gEnhancements.Audio.KartEngineSound)
     ROW_DEFAULTS,
     ROW_RESTART,
     ROW_RACESETUP,  // back out to the game-mode customizations you raced from (custom / VS / battle)
@@ -65,7 +65,7 @@ enum {
 static const char* const kRowLabels[ROW_COUNT] = {
     "VIEW MODE",     "WORLD SCALE",   "CAM DISTANCE",     "EYE HEIGHT",       "STEREO DEPTH",
     "MENU OPACITY",  "HUD DISTANCE",  "HIDE HUD",         "HUD LOCK",         "FLIP CAM FP",
-    "EASE BACK FP",  "ENGINE SOUND",  "DEFAULT SETTINGS", "RESTART RACE",  "RACE SETUP",
+    "EASE BACK FP",  "KART SOUND" ,  "DEFAULT SETTINGS", "RESTART RACE",  "RACE SETUP",
     "COURSE SELECT", "DRIVER SELECT", "QUIT TO MENU",     "RESUME GAME"
 };
 static const char* const kViewModeNames[4] = { "THIRD PERSON", "FIRST PERSON", "THEATER", "DIORAMA" };

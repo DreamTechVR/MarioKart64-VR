@@ -189,6 +189,11 @@ void PortMenu::AddSettings() {
                      .IsPercentage());
     AddWidget(path, "Main Music Volume: %.0f%%", WIDGET_CVAR_SLIDER_FLOAT)
         .CVar("gMainMusicVolume")
+        // Without this the slider only moves the CVar: audio_init() pushes these into the
+        // sequence players ONCE at startup, so the change would not be heard until a restart.
+        .Callback([](WidgetInfo& info) {
+            audio_set_player_volume(SEQ_PLAYER_LEVEL, CVarGetFloat("gMainMusicVolume", 1.0f));
+        })
         .Options(FloatSliderOptions()
                      .Tooltip("Adjust the background music volume.")
                      .ShowButtons(false)
@@ -196,6 +201,11 @@ void PortMenu::AddSettings() {
                      .IsPercentage());
     AddWidget(path, "Sound Effects Volume: %.0f%%", WIDGET_CVAR_SLIDER_FLOAT)
         .CVar("gSFXMusicVolume")
+        // Without this the slider only moves the CVar: audio_init() pushes these into the
+        // sequence players ONCE at startup, so the change would not be heard until a restart.
+        .Callback([](WidgetInfo& info) {
+            audio_set_player_volume(SEQ_PLAYER_SFX, CVarGetFloat("gSFXMusicVolume", 1.0f));
+        })
         .Options(FloatSliderOptions()
                      .Tooltip("Adjust the sound effects volume.")
                      .ShowButtons(false)
@@ -203,18 +213,23 @@ void PortMenu::AddSettings() {
                      .IsPercentage());
     AddWidget(path, "Environment Volume: %.0f%%", WIDGET_CVAR_SLIDER_FLOAT)
         .CVar("gEnvironmentVolume")
+        // Without this the slider only moves the CVar: audio_init() pushes these into the
+        // sequence players ONCE at startup, so the change would not be heard until a restart.
+        .Callback([](WidgetInfo& info) {
+            audio_set_player_volume(SEQ_PLAYER_ENV, CVarGetFloat("gEnvironmentVolume", 1.0f));
+        })
         .Options(FloatSliderOptions()
                      .Tooltip("Adjust the environment volume.")
                      .ShowButtons(false)
                      .Format("")
                      .IsPercentage());
-    AddWidget(path, "Kart Engine Sounds", WIDGET_CVAR_CHECKBOX)
+    AddWidget(path, "Kart Engine & Drift Sounds", WIDGET_CVAR_CHECKBOX)
         .CVar("gEnhancements.Audio.KartEngineSound")
         .Options(CheckboxOptions()
-                     .Tooltip("Kart motor noise: the looping engine drone of your kart and the CPU karts, the "
-                              "coasting/engine-braking loop, and the revs on the starting grid.\n\nTurning this "
-                              "off leaves music, tyre squeal, item and character sounds alone. Takes effect "
-                              "immediately, mid-race included.")
+                     .Tooltip("Noise the karts make: the looping engine drone of your kart and the CPU "
+                              "karts, the coasting/engine-braking loop, the revs on the starting grid, and the "
+                              "drift/skid squeal.\n\nLeaves music, impacts, items, Lakitu, character voices and "
+                              "the per-surface rolling loops alone. Takes effect immediately, mid-race included.")
                      .DefaultValue(true));
     AddWidget(path, "Audio API", WIDGET_AUDIO_BACKEND);
 

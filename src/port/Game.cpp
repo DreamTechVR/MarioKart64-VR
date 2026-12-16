@@ -38,6 +38,10 @@
 
 #ifdef _WIN32
 #include <locale.h>
+#ifdef __APPLE__
+#include <unistd.h>
+#include <cstdlib>
+#endif
 #endif
 
 extern "C" {
@@ -1005,6 +1009,27 @@ extern "C"
             vr_request_enable();
         }
     }
+
+#ifdef __APPLE__
+    // Anchor the data directory to the executable, not to the working directory.
+    //
+    // On macOS Context::GetAppDirectoryPath() falls through to "." when SHIP_HOME is unset, so the game's
+    // data directory is just the cwd. Double-clicking the binary in Finder hands it to Terminal, which
+    // runs it as "/abs/path/Spaghettify ; exit;" from the HOME directory - so mk64.o2r, mods/, logs/,
+    // default.sav and spaghettify.cfg.json all get created in $HOME instead of next to the executable.
+    // GetAppBundlePath() resolves to the executable's own folder here (NSBundle resourcePath), which is
+    // also where spaghetti.o2r ships, so chdir there before anything reads a path. Windows already
+    // behaves this way via GetModuleFileNameW(). SHIP_HOME still wins if the user sets it.
+    if (std::getenv("SHIP_HOME") == nullptr) {
+        const std::string exeDir = Ship::Context::GetAppBundlePath();
+        if (!exeDir.empty() && exeDir != ".") {
+            if (chdir(exeDir.c_str()) != 0) {
+                fprintf(stderr, "Warning: could not chdir to \"%s\"; game data will be read from the "
+                                "current working directory instead.\n", exeDir.c_str());
+            }
+        }
+    }
+#endif
 
     GameEngine::Create();
     audio_init();

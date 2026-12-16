@@ -11,6 +11,10 @@
 
 #include "ModManager.h"
 
+#include <algorithm>
+#include <filesystem>
+#include <system_error>
+
 void CheckMK64O2RExists();
 void FindAndLoadMods();
 void PrintModInfo();
@@ -49,6 +53,123 @@ void InitModsSystem() {
 
 void UnloadMods() {
     Mods.clear();
+}
+
+static const char* const kDisabledSuffix = ".disabled";
+
+static bool HasDisabledSuffix(const std::string& fileName) {
+    const std::string suffix = kDisabledSuffix;
+    return fileName.size() > suffix.size() &&
+           StringHelper::IEquals(fileName.substr(fileName.size() - suffix.size()), suffix);
+}
+
+std::vector<ModFileInfo> ScanModFiles() {
+    std::vector<ModFileInfo> found;
+
+    const std::string modsPath = Ship::Context::GetPathRelativeToAppDirectory("mods");
+    std::error_code ec;
+    if (!std::filesystem::is_directory(modsPath, ec)) {
+        return found;
+    }
+
+    // Loaded packs carry their mods.toml name; look them up by the archive path they were opened
+    // from so a disabled pack never has to be opened just to label it.
+    for (const auto& entry : std::filesystem::directory_iterator(modsPath, ec)) {
+        const std::filesystem::path& p = entry.path();
+        const std::string fileName = p.filename().string();
+
+        // Skip Finder/Explorer droppings rather than listing them as broken mods.
+        if (fileName.empty() || fileName[0] == '.') {
+            continue;
+        }
+
+        const bool isDir = entry.is_directory(ec);
+        const bool disabled = HasDisabledSuffix(fileName);
+        if (!isDir && !disabled) {
+            const std::string ext = p.extension().string();
+            if (!StringHelper::IEquals(ext, ".o2r") && !StringHelper::IEquals(ext, ".zip")) {
+                continue;
+            }
+        }
+
+        ModFileInfo info;
+        info.path = p.generic_string();
+        info.fileName = fileName;
+        info.enabled = !disabled;
+        info.isDirectory = isDir;
+
+        // Strip ".disabled", then the archive extension, for a readable fallback label.
+        std::string stem = fileName;
+        if (disabled) {
+            stem = stem.substr(0, stem.size() - std::string(kDisabledSuffix).size());
+        }
+        const auto dot = stem.find_last_of('.');
+        if (dot != std::string::npos && !isDir) {
+            stem = stem.substr(0, dot);
+        }
+        info.displayName = stem;
+
+        if (info.enabled) {
+            for (const auto& [meta, archive] : Mods) {
+                if (archive == nullptr) {
+                    continue;
+                }
+                if (std::filesystem::path(archive->GetPath()).filename().string() == fileName) {
+                    if (!meta.name.empty()) {
+                        info.displayName = meta.name;
+                    }
+                    info.version = meta.version.to_string();
+                    break;
+                }
+            }
+        }
+
+        found.push_back(std::move(info));
+    }
+
+    std::sort(found.begin(), found.end(), [](const ModFileInfo& a, const ModFileInfo& b) {
+        return StringHelper::IEquals(a.displayName, b.displayName) ? a.fileName < b.fileName
+                                                                   : a.displayName < b.displayName;
+    });
+
+    return found;
+}
+
+bool SetModFileEnabled(const std::string& path, bool enable, std::string& outError) {
+    outError.clear();
+
+    std::filesystem::path current(path);
+    const std::string fileName = current.filename().string();
+    const bool disabled = HasDisabledSuffix(fileName);
+
+    if (enable == !disabled) {
+        return true; // already in the requested state
+    }
+
+    std::string targetName;
+    if (enable) {
+        targetName = fileName.substr(0, fileName.size() - std::string(kDisabledSuffix).size());
+    } else {
+        targetName = fileName + kDisabledSuffix;
+    }
+
+    std::filesystem::path target = current.parent_path() / targetName;
+
+    std::error_code ec;
+    if (std::filesystem::exists(target, ec)) {
+        outError = "\"" + targetName + "\" already exists in the mods folder.";
+        return false;
+    }
+
+    std::filesystem::rename(current, target, ec);
+    if (ec) {
+        outError = ec.message();
+        SPDLOG_ERROR("[ModManager] Could not rename {} to {}: {}", path, target.generic_string(), ec.message());
+        return false;
+    }
+
+    SPDLOG_INFO("[ModManager] {} mod: {}", enable ? "Enabled" : "Disabled", targetName);
+    return true;
 }
 
 void GenerateAssetsMods() {

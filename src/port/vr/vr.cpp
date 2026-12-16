@@ -1785,4 +1785,5 @@ extern "C" void  vr_controller_rumble(float strength, float seconds) { (void) st
 extern "C" void  vr_controller_rumble_stop(void) {}
 extern "C" void  vr_shutdown(void) {}
 
+extern "C" bool  vr_fp_switch_locked(void) { return false; }
 #endif

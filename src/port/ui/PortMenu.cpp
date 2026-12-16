@@ -1,4 +1,5 @@
 #include "PortMenu.h"
+#include <algorithm>
 #include "UIWidgets.h"
 #include "port/Game.h"
 #include "ship/window/gui/GuiMenuBar.h"
@@ -9,6 +10,9 @@
 #include <variant>
 #include <tuple>
 #include "ResolutionEditor.h"
+#include "engine/mods/ModManager.h"
+#include <filesystem>
+#include <vector>
 
 #include "engine/tracks/Track.h"
 #include "engine/tracks/KalimariDesert.h"
@@ -233,6 +237,84 @@ void PortMenu::AddSettings() {
                      .DefaultValue(true));
     AddWidget(path, "Audio API", WIDGET_AUDIO_BACKEND);
 
+    // Mods - enable/disable the packs in the mods folder.
+    //
+    // Mods are bound to the resource manager once at startup (InitModsSystem -> SetArchives), so a
+    // toggle here renames the file and takes effect on the next launch rather than live. The one
+    // exception is a pack built around the "alt/" prefix, which the Tab hotkey can already swap in
+    // place; a pack that overrides base paths directly cannot be unloaded without a restart.
+    path.sidebarName = "Mods";
+    AddSidebarEntry("Settings", "Mods", 1);
+    AddWidget(path, "ModList", WIDGET_CUSTOM).CustomFunction([](WidgetInfo& info) {
+        static std::vector<ModFileInfo> mods;
+        static bool scanned = false;
+        static bool restartNeeded = false;
+        static std::string lastError;
+
+        if (!scanned) {
+            mods = ScanModFiles();
+            scanned = true;
+        }
+
+        ImGui::TextWrapped("Packs found in the mods folder. Changes apply the next time the game starts.");
+        ImGui::Dummy({ 0, 4 });
+
+        if (mods.empty()) {
+            ImGui::TextDisabled("No mods found.");
+            ImGui::TextWrapped("Drop a .o2r or .zip pack into the mods folder, then press Refresh.");
+        }
+
+        for (size_t i = 0; i < mods.size(); i++) {
+            ModFileInfo& mod = mods[i];
+
+            bool enabled = mod.enabled;
+            ImGui::PushID((int)i);
+            if (ImGui::Checkbox(mod.displayName.c_str(), &enabled)) {
+                std::string err;
+                if (SetModFileEnabled(mod.path, enabled, err)) {
+                    // Keep the row in step with the file's new name without a full rescan.
+                    const std::string suffix = ".disabled";
+                    if (enabled) {
+                        mod.fileName = mod.fileName.substr(0, mod.fileName.size() - suffix.size());
+                    } else {
+                        mod.fileName += suffix;
+                    }
+                    mod.path = (std::filesystem::path(mod.path).parent_path() / mod.fileName).generic_string();
+                    mod.enabled = enabled;
+                    restartNeeded = true;
+                    lastError.clear();
+                } else {
+                    lastError = err;
+                }
+            }
+            ImGui::PopID();
+
+            if (!mod.version.empty()) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("v%s", mod.version.c_str());
+            }
+            if (!mod.enabled) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("(disabled)");
+            }
+        }
+
+        ImGui::Dummy({ 0, 4 });
+        if (ImGui::Button("Refresh")) {
+            mods = ScanModFiles();
+            lastError.clear();
+        }
+
+        if (restartNeeded) {
+            ImGui::Dummy({ 0, 4 });
+            ImGui::TextWrapped("Restart the game to apply.");
+        }
+        if (!lastError.empty()) {
+            ImGui::Dummy({ 0, 4 });
+            ImGui::TextWrapped("Could not change that mod: %s", lastError.c_str());
+        }
+    });
+
     // Graphics Settings
     static int32_t maxFps;
     const char* tooltip = "";
@@ -242,9 +324,15 @@ void PortMenu::AddSettings() {
                   "purely visual and does not impact game logic, execution of glitches etc.\n\nA higher target "
                   "FPS than your monitor's refresh rate will waste resources, and might give a worse result.";
     } else {
-        maxFps = Ship::Context::GetInstance()->GetWindow()->GetCurrentRefreshRate();
+        // The SDL2 backends (Metal / OpenGL) report CanDisableVsync() == true, so the interpolation target is
+        // not actually pinned to the panel's refresh rate - only the vsync + match-refresh gates in
+        // GameEngine::GetInterpolationFPS() hold it there. Allow at least 120 so a 60 Hz display can still be
+        // set higher; a faster display raises the ceiling instead of lowering it.
+        maxFps = std::max<int32_t>(Ship::Context::GetInstance()->GetWindow()->GetCurrentRefreshRate(), 120);
         tooltip = "Uses Matrix Interpolation to create extra frames, resulting in smoother graphics. This is "
-                  "purely visual and does not impact game logic, execution of glitches etc.";
+                  "purely visual and does not impact game logic, execution of glitches etc.\n\nTo target more "
+                  "than your display's refresh rate, turn OFF \"Match Refresh Rate\" and \"Enable Vsync\" - "
+                  "otherwise this value is clamped to the refresh rate.";
     }
     path.sidebarName = "Graphics";
     AddSidebarEntry("Settings", "Graphics", 3);

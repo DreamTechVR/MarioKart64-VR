@@ -18,6 +18,8 @@
 #include <sounds.h>
 #include <actor_types.h>
 #include "race_mods.h"
+#include "racing/math_util.h"
+#include "racing/actors.h"
 
 extern f32 gTrackDirection; // -1 in mirror mode - spawners flip x by it for course-data coords
 extern s16 gCurrentCourseId; // code_800029B0.c - the TRACKS enum id; custom courses sit outside it

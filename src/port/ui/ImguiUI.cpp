@@ -45,6 +45,10 @@ void SetupGuiElements() {
     // mGameMenuBar = std::make_shared<GameMenuBar>("gOpenMenuBar", CVarGetInteger("gOpenMenuBar", 0));
     // gui->SetMenuBar(mGameMenuBar);
 
+    // The GuiWindow base class persists a window's open state through its visibility CVar, so quitting
+    // with the settings menu open makes it reopen on the next launch (see GuiWindow::SyncVisibilityConsoleVariable).
+    // That is reasonable for a tool window but wrong for the main menu - the game should always boot into the game.
+    CVarClear("gOpenMenu");
     mPortMenu = std::make_shared<PortMenu>("gOpenMenu", "Port Menu");
     gui->SetMenu(mPortMenu);
 

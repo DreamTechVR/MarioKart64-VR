@@ -691,7 +691,10 @@ void Menu::DrawElement() {
 
     std::string sectionIndex = CVarGetString(sidebarCvar, "");
     if (!sidebar->contains(sectionIndex)) {
-        sectionIndex = sidebar->begin()->first;
+        // sidebars is an unordered_map, so begin() is hash order, not tab order - falling back to it made
+        // the default tab change whenever a new sidebar entry was added. sidebarOrder is the real order.
+        const auto& order = menuEntries.at(headerIndex).sidebarOrder;
+        sectionIndex = order.empty() ? sidebar->begin()->first : order.front();
     }
     float sectionCenterX = pos.x + (sidebarWidth / 2);
     float topY = pos.y;

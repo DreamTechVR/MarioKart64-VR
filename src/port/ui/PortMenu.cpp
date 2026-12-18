@@ -11,6 +11,12 @@
 #include <tuple>
 #include "ResolutionEditor.h"
 #include "engine/mods/ModManager.h"
+#include <fstream>
+#include "port/Engine.h"
+#include "port/KartPack.h"
+#if !defined(__IOS__) && !defined(__ANDROID__) && !defined(__SWITCH__)
+#include "portable-file-dialogs.h"
+#endif
 #include <filesystem>
 #include <vector>
 
@@ -817,6 +823,53 @@ void PortMenu::AddDevTools() {
         .Options(CheckboxOptions().Tooltip("Draws the collision mesh instead of the track mesh"));
 
     AddSceneVisibility();
+
+    path = { "Developer", "Mod Tools", SECTION_COLUMN_1 };
+    AddSidebarEntry("Developer", "Mod Tools", 1);
+    AddWidget(path, "Pitstop64 Kart Packs", WIDGET_SEPARATOR_TEXT);
+    AddWidget(path,
+              "Reads a Pitstop64 .karts pack and reports what is inside it. Pitstop strips every ROM offset "
+              "from that export and embeds the pixel data, so a pack is self-contained.\n\nThis INSPECTS "
+              "only - it does not build a playable mod yet. Converting the images into game resources is "
+              "the next stage.\n",
+              WIDGET_TEXT);
+    AddWidget(path, "Inspect Kart Pack (.karts)", WIDGET_BUTTON)
+        .Callback([](WidgetInfo& info) {
+#if !defined(__IOS__) && !defined(__ANDROID__) && !defined(__SWITCH__)
+            if (!pfd::settings::available()) {
+                GameEngine::ShowMessage("Kart Pack", "No file dialog is available on this system.");
+                return;
+            }
+            auto picked = pfd::open_file("Select a Pitstop64 kart pack", "",
+                                         { "Pitstop64 Kart Pack (.karts)", "*.karts", "All files", "*" })
+                              .result();
+            if (picked.empty()) {
+                return;
+            }
+            KartPack::Pack pack;
+            std::string error;
+            if (!KartPack::Inspect(picked[0], pack, error)) {
+                SPDLOG_ERROR("Kart pack inspect failed: {}", error);
+                GameEngine::ShowMessage("Kart Pack", ("Could not read that pack.\n\n" + error).c_str());
+                return;
+            }
+            const std::string report = KartPack::Describe(pack);
+            SPDLOG_INFO("Kart pack inspected:\n{}", report);
+
+            // Keep the full inventory on disk - the dialog truncates and the log rotates.
+            const std::string reportPath = Ship::Context::GetPathRelativeToAppDirectory("kartpack-report.txt");
+            std::ofstream out(reportPath, std::ios::trunc);
+            if (out.is_open()) {
+                out << report;
+            }
+            GameEngine::ShowMessage("Kart Pack", (report + "\nFull report written to:\n" + reportPath).c_str(),
+                                    SDL_MESSAGEBOX_INFORMATION);
+#else
+            GameEngine::ShowMessage("Kart Pack", "Not supported on this platform.");
+#endif
+        })
+        .Options(ButtonOptions().Tooltip("Pick a Pitstop64 .karts file and list the karts, images and "
+                                         "animations it contains."));
 
     path = { "Developer", "Gfx Debugger", SECTION_COLUMN_1 };
     AddSidebarEntry("Developer", "Gfx Debugger", 1);
